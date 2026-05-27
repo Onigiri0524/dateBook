@@ -9,6 +9,8 @@ export function formatBookingEmailBody(
   const lines = [
     "💖 New Date Booking Received 💖",
     "",
+    `📧 From: ${booking.bookerEmail || "Not provided"}`,
+    "",
     `📅 Date: ${booking.date || "Not set"}`,
     `⏰ Time: ${booking.time || "Not set"}`,
     `🌍 Timezone: ${booking.timezone || "Not set"}`,
@@ -45,11 +47,14 @@ export async function sendBookingEmail(
     timeStyle: "long",
   });
 
+  const bookerEmail = booking.bookerEmail.trim();
   const payload = {
     to_email: RECIPIENT,
     recipient: RECIPIENT,
-    reply_to: RECIPIENT,
+    from_email: bookerEmail,
+    reply_to: bookerEmail || RECIPIENT,
     subject: "💖 New Date Booking Received",
+    booker_email: bookerEmail,
     message: formatBookingEmailBody(booking, timestamp),
     date: booking.date,
     time: booking.time,

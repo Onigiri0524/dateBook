@@ -25,6 +25,7 @@ export interface BookingData {
   categoryEmoji: string;
   subcategories: string[];
   photo: string | null;
+  bookerEmail: string;
   answers: PersonalAnswers;
 }
 
@@ -45,5 +46,6 @@ export const DEFAULT_BOOKING: BookingData = {
   categoryEmoji: "",
   subcategories: [],
   photo: null,
+  bookerEmail: "",
   answers: { ...EMPTY_ANSWERS },
 };

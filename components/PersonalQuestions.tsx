@@ -5,6 +5,7 @@ import { useBooking } from "@/context/BookingContext";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { TypingText } from "@/components/ui/TypingText";
 import type { PersonalAnswers } from "@/lib/types";
+import { isValidEmail } from "@/lib/utils";
 
 const QUESTIONS: { key: keyof PersonalAnswers; label: string; placeholder: string }[] = [
   {
@@ -36,6 +37,7 @@ const QUESTIONS: { key: keyof PersonalAnswers; label: string; placeholder: strin
 
 export function PersonalQuestions() {
   const { booking, updateBooking, setStep } = useBooking();
+  const emailOk = isValidEmail(booking.bookerEmail);
 
   const setAnswer = (key: keyof PersonalAnswers, value: string) => {
     updateBooking({
@@ -68,6 +70,26 @@ export function PersonalQuestions() {
         </p>
 
         <div className="mt-8 space-y-5">
+          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
+            <GlassCard glow>
+              <label className="romance-body mb-2 block text-sm font-semibold">
+                Your email (so I can reply to you) 📧
+              </label>
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                className="romantic-input w-full"
+                placeholder="you@example.com"
+                value={booking.bookerEmail}
+                onChange={(e) => updateBooking({ bookerEmail: e.target.value })}
+              />
+              {booking.bookerEmail && !emailOk && (
+                <p className="mt-2 text-sm text-red-300">Please enter a valid email address.</p>
+              )}
+            </GlassCard>
+          </motion.div>
+
           {QUESTIONS.map((q, i) => (
             <motion.div
               key={q.key}
@@ -116,10 +138,11 @@ export function PersonalQuestions() {
           <motion.button
             type="button"
             onClick={() => setStep("summary")}
-            whileHover={{ scale: 1.03 }}
-            className="romantic-btn-yes w-full max-w-md rounded-full py-4 font-bold"
+            disabled={!emailOk}
+            whileHover={emailOk ? { scale: 1.03 } : undefined}
+            className="romantic-btn-yes w-full max-w-md rounded-full py-4 font-bold disabled:cursor-not-allowed disabled:opacity-50"
           >
-            See Our Date Plan 💖
+            Book our date & send 💖
           </motion.button>
           <button
             type="button"

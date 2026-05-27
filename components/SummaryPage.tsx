@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import html2canvas from "html2canvas";
 import Image from "next/image";
@@ -10,6 +10,7 @@ import { LightHearts } from "@/components/effects/LightHearts";
 import { fireConfetti } from "@/lib/confetti";
 import { sendBookingEmail } from "@/lib/email";
 import { clearAllProgress } from "@/lib/storage";
+import { isValidEmail } from "@/lib/utils";
 
 function formatDisplayDate(iso: string) {
   if (!iso) return "—";
@@ -28,7 +29,8 @@ function formatDisplayDate(iso: string) {
 export function SummaryPage() {
   const { booking, resetAll, setStep, darkMode } = useBooking();
   const summaryRef = useRef<HTMLDivElement>(null);
-  const [sending, setSending] = useState(false);
+  const sendStarted = useRef(false);
+  const [sending, setSending] = useState(true);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [demoMode, setDemoMode] = useState(false);
@@ -48,20 +50,41 @@ export function SummaryPage() {
     link.click();
   };
 
-  const sendEmail = async () => {
+  const deliverBooking = async () => {
+    if (!isValidEmail(booking.bookerEmail)) {
+      setError("A valid email is required before we can notify your date.");
+      setSending(false);
+      return;
+    }
+
     setSending(true);
     setError(null);
     const result = await sendBookingEmail(booking);
     setSending(false);
+
     if (result.ok) {
       setSent(true);
       setDemoMode(result.method === "demo");
       setDemoInfo(result.info ?? null);
-      fireConfetti(1.5);
-      clearAllProgress();
+      if (result.method !== "demo") {
+        fireConfetti(1.5);
+        clearAllProgress();
+      }
     } else {
       setError(result.error ?? "Could not send email. Check configuration.");
     }
+  };
+
+  useEffect(() => {
+    if (sendStarted.current) return;
+    sendStarted.current = true;
+    void deliverBooking();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const retrySend = () => {
+    sendStarted.current = true;
+    void deliverBooking();
   };
 
   return (
@@ -76,6 +99,12 @@ export function SummaryPage() {
         <h2 className="font-display romance-heading text-center text-4xl font-bold">
           Our Date Plan 💖
         </h2>
+
+        {sending && (
+          <p className="romance-muted mt-4 text-center text-sm">
+            Sending your booking to your date… 💌
+          </p>
+        )}
 
         <div ref={summaryRef} className="mt-8 space-y-4 rounded-3xl p-2">
           <GlassCard glow className="romantic-glow">
@@ -94,6 +123,10 @@ export function SummaryPage() {
               <p className="romance-heading mt-1 font-semibold">
                 {booking.time || "—"} ({booking.timezone})
               </p>
+            </GlassCard>
+            <GlassCard className="sm:col-span-2">
+              <p className="romance-muted text-xs uppercase tracking-wider">Your email</p>
+              <p className="romance-heading mt-1 font-semibold">{booking.bookerEmail}</p>
             </GlassCard>
             <GlassCard className="sm:col-span-2">
               <p className="romance-muted text-xs uppercase tracking-wider">Category</p>
@@ -150,23 +183,27 @@ export function SummaryPage() {
           )}
         </div>
 
-        {sent ? (
+        {sent && (
           <motion.div
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             className="glass-card glass-card--glow mt-8 p-6 text-center"
           >
             <p className="romance-heading text-xl font-bold">
-              Your date request has been successfully sent 💌
+              {demoMode
+                ? "Your date plan is ready — email could not be delivered yet"
+                : "Your date request was sent! They'll get an email from you 💌"}
             </p>
             {demoMode && (
               <p className="romance-muted mt-2 text-sm">
                 {demoInfo ??
-                  "Email delivery is not configured yet (server is in demo mode)."}
+                  "Email delivery is not configured on the server (demo mode). Add SMTP or EmailJS env vars."}
               </p>
             )}
           </motion.div>
-        ) : (
+        )}
+
+        {!sending && (
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <motion.button
               type="button"
@@ -176,15 +213,16 @@ export function SummaryPage() {
             >
               Download Screenshot 📸
             </motion.button>
-            <motion.button
-              type="button"
-              onClick={sendEmail}
-              disabled={sending}
-              whileHover={{ scale: 1.03 }}
-              className="romantic-btn-yes rounded-full px-8 py-3 font-bold disabled:opacity-60"
-            >
-              {sending ? "Sending… 💌" : "Send to My Love 💌"}
-            </motion.button>
+            {error && (
+              <motion.button
+                type="button"
+                onClick={retrySend}
+                whileHover={{ scale: 1.03 }}
+                className="romantic-btn-yes rounded-full px-8 py-3 font-bold"
+              >
+                Try sending again 💌
+              </motion.button>
+            )}
           </div>
         )}
 

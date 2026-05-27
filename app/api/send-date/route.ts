@@ -19,6 +19,14 @@ export async function POST(request: Request) {
     const port = Number(process.env.SMTP_PORT ?? 587);
     const from = process.env.SMTP_FROM ?? user;
 
+    const bookerEmail = booking.bookerEmail?.trim();
+    if (!bookerEmail) {
+      return NextResponse.json(
+        { ok: false, error: "Booker email is required." },
+        { status: 400 }
+      );
+    }
+
     const text = formatBookingEmailBody(booking, timestamp);
     const html = text.replace(/\n/g, "<br>");
 
@@ -33,10 +41,12 @@ export async function POST(request: Request) {
       await transporter.sendMail({
         from: from ?? user,
         to: RECIPIENT,
-        subject: "💖 New Date Booking Received",
+        replyTo: bookerEmail,
+        subject: `💖 New Date Booking from ${bookerEmail}`,
         text,
         html: `<div style="font-family:sans-serif;max-width:600px;padding:24px;background:#1a0a12;color:#ffc0cb;">
           <h1 style="color:#ff69b4;">💖 New Date Booking Received</h1>
+          <p style="margin-bottom:16px;"><strong>Reply to:</strong> <a href="mailto:${bookerEmail}" style="color:#ff69b4;">${bookerEmail}</a></p>
           ${html}
         </div>`,
       });
